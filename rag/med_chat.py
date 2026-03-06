@@ -1,120 +1,171 @@
+# rag/med_chat.py
+
+import sys
 import os
-from langchain_chroma import Chroma
+
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from db_config import get_connection
 from langchain_ollama import OllamaEmbeddings, ChatOllama
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 
-# ==============================
-# LOAD VECTOR STORE
-# ==============================
+# -----------------------------
+# MODELS
+# -----------------------------
 
 embedding_model = OllamaEmbeddings(model="mxbai-embed-large")
-persistent_directory = "db/chroma_db"
-
-db = Chroma(
-    persist_directory=persistent_directory,
-    embedding_function=embedding_model,
-    collection_metadata={"hnsw:space": "cosine"}
-)
-
 model = ChatOllama(model="llama3.1:8b")
 
-chat_history = []
 
-# ==============================
-# ASK QUESTION (PATIENT ISOLATED)
-# ==============================
+# -----------------------------
+# RETRIEVE BASELINE CHUNKS
+# -----------------------------
 
-def ask_question(user_question, patient_id):
-    print(f"\n--- You asked: {user_question} ---")
 
-    # ---- Step 1: Rewrite question if chat history exists ----
+def retrieve_patient_chunks(patient_id, query_embedding, k=5):
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    vector_str = "[" + ",".join(map(str, query_embedding)) + "]"
+
+    cursor.execute(
+        """
+        SELECT chunk_text
+        FROM patient_embeddings
+        WHERE patient_id = %s
+        ORDER BY embedding <-> %s::vector
+        LIMIT %s
+        """,
+        (patient_id, vector_str, k),
+    )
+
+    rows = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    return [r[0] for r in rows]
+
+
+# -----------------------------
+# RETRIEVE VISIT HISTORY
+# -----------------------------
+
+
+def retrieve_visit_history(patient_id, limit=5):
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        """
+        SELECT visit_timestamp,
+               test_type,
+               input_values,
+               model_risk_assessment,
+               final_clinical_impression
+        FROM visits
+        WHERE case_id = %s
+        ORDER BY visit_timestamp DESC
+        LIMIT %s
+        """,
+        (patient_id, limit),
+    )
+
+    rows = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    visits_text = ""
+
+    for v in rows:
+        visits_text += f"""
+Visit Date: {v[0]}
+Test Type: {v[1]}
+Input Values: {v[2]}
+Risk Assessment: {v[3]}
+Clinical Impression: {v[4]}
+"""
+
+    return visits_text
+
+
+# -----------------------------
+# MAIN QA FUNCTION
+# -----------------------------
+
+
+def ask_question(user_question, patient_id, chat_history):
+
+    # ---- Step 1: Rewrite question ----
+
     if chat_history:
-        messages = [
-            SystemMessage(
-                content="Given the chat history, rewrite the new question to be standalone and searchable. Just return the rewritten question."
-            ),
-        ] + chat_history + [
-            HumanMessage(content=f"New question: {user_question}")
-        ]
+        messages = (
+            [
+                SystemMessage(
+                    content="Rewrite the user's question so it becomes standalone and searchable. Only return the rewritten question."
+                )
+            ]
+            + chat_history
+            + [HumanMessage(content=f"New question: {user_question}")]
+        )
 
         result = model.invoke(messages)
         search_question = result.content.strip()
-        print(f"Searching for: {search_question}")
+
     else:
         search_question = user_question
 
-    # ---- Step 2: Patient-Specific Retrieval ----
-    retriever = db.as_retriever(
-        search_kwargs={
-            "k": 5,
-            "filter": {"patient_id": patient_id}  # 🔥 KEY CHANGE
-        }
-    )
+    # ---- Step 2: Generate embedding ----
 
-    docs = retriever.invoke(search_question)
+    query_embedding = embedding_model.embed_query(search_question)
 
-    print(f"Found {len(docs)} relevant sections for patient {patient_id}")
+    # ---- Step 3: Retrieve baseline chunks
 
-    # ---- Step 3: Combine Retrieved Docs ----
-    documents_text = "\n\n".join(doc.page_content for doc in docs)
+    chunks = retrieve_patient_chunks(patient_id, query_embedding, k=5)
+
+    documents_text = "\n\n".join(chunks)
+
+    # ---- Step 4: Retrieve visit history
+
+    visit_history = retrieve_visit_history(patient_id)
+
+    # ---- Step 5: Build prompt
 
     combined_input = f"""
-You are a clinical assistant.
+You are a clinical decision support assistant.
 
-Answer ONLY using the patient record provided below.
-If the answer is not found, say:
+Answer ONLY using the patient information provided below.
+
+If the answer cannot be found in the record, say:
 "I don't have enough information in the patient's record."
 
 Patient ID: {patient_id}
 
-Patient Record:
+Baseline Medical Record:
 {documents_text}
+
+Previous Visits:
+{visit_history}
 
 Question:
 {user_question}
 """
 
-    messages = [
-        SystemMessage(
-            content="You are a clinical decision support assistant. Answer strictly from patient records."
-        )
-    ] + chat_history + [
-        HumanMessage(content=combined_input)
-    ]
+    messages = (
+        [
+            SystemMessage(
+                content="You are a clinical reasoning assistant. Answer strictly from patient records."
+            )
+        ]
+        + chat_history
+        + [HumanMessage(content=combined_input)]
+    )
 
     result = model.invoke(messages)
+
     answer = result.content
 
-    # ---- Step 4: Update Chat History ----
-    chat_history.append(HumanMessage(content=user_question))
-    chat_history.append(AIMessage(content=answer))
-
-    print(f"\nAnswer: {answer}")
-    return answer
-
-
-# ==============================
-# CHAT LOOP
-# ==============================
-
-def start_chat():
-    print("Clinical Decision Support Chat System")
-    print("--------------------------------------")
-
-    patient_id = input("Enter Patient ID (filename without .txt): ").strip()
-
-    print(f"\nNow querying records for Patient: {patient_id}")
-    print("Type 'quit' to exit.\n")
-
-    while True:
-        question = input("Doctor: ")
-
-        if question.lower() == "quit":
-            print("Session ended.")
-            break
-
-        ask_question(question, patient_id)
-
-
-if __name__ == "__main__":
-    start_chat()
+    return answer, HumanMessage(content=user_question), AIMessage(content=answer)

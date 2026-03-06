@@ -1,79 +1,127 @@
-import os
-from langchain_community.document_loaders import TextLoader, DirectoryLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_ollama import OllamaLLM, OllamaEmbeddings
-from langchain_chroma import Chroma
-from dotenv import load_dotenv
+from langchain_ollama import OllamaEmbeddings
+import sys
+import os
 
-load_dotenv()
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from db_config import get_connection
 
-def load_documents(docs_path="docs_1"):
-    print(f"Loading documents from {docs_path}")
-    if not os.path.exists(docs_path):
-        raise FileNotFoundError(f"Directory {docs_path} does not exist")
-    
-    loader=DirectoryLoader(path=docs_path,glob="*.txt",loader_cls=TextLoader)
+# -----------------------------
+# LOAD PATIENT DOCUMENTS
+# -----------------------------
 
-    documents=loader.load()
 
-    if len(documents)==0:
-        raise FileNotFoundError(f"No documents found in {docs_path}")
-    
-    for i, doc in enumerate(documents[:2]):
-        print(f"\nDocument {i+1}:")
-        print(f"Source:{doc.metadata['source']}")
-        print(f"content length: {len(doc.page_content)} characters")
-        print(f"content preview: {doc.page_content[:100]}")
-        print(f"metadata: {doc.metadata}")
+def load_documents():
+
+    print("Loading patient baseline narratives from PostgreSQL")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        """
+        SELECT case_id, baseline_narrative
+        FROM patients
+        """
+    )
+
+    rows = cursor.fetchall()
+
+    documents = []
+
+    for case_id, text in rows:
+
+        doc = {"patient_id": case_id, "page_content": text}
+
+        documents.append(doc)
+
+    cursor.close()
+    conn.close()
+
+    print(f"Loaded {len(documents)} patient records")
 
     return documents
 
+
+# -----------------------------
+# CHUNKING LOGIC
+# -----------------------------
+
+
 def split_documents(documents, chunk_size=800, chunk_overlap=100):
-    print("Splitting documents using semantic-aware RecursiveCharacterTextSplitter")
+
+    print("Splitting documents using RecursiveCharacterTextSplitter")
 
     text_splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
-        separators=["\n\n", "\n", ".", " ", ""]
+        separators=["\n\n", "\n", ".", " ", ""],
     )
 
     all_chunks = []
 
     for doc in documents:
-        source = doc.metadata["source"]
 
-        filename = os.path.basename(source)
-        patient_id = os.path.splitext(filename)[0]
+        patient_id = doc["patient_id"]
 
-        chunks = text_splitter.split_documents([doc])
+        chunks = text_splitter.split_text(doc["page_content"])
 
         for chunk in chunks:
-            chunk.metadata["patient_id"] = patient_id
-            all_chunks.append(chunk)
+
+            all_chunks.append({"patient_id": patient_id, "chunk_text": chunk})
 
     print(f"Total chunks created: {len(all_chunks)}")
+
     return all_chunks
 
-def create_vector_store(chunks,persist_directory="db/chroma_db"):
-    print("Creating embeddings and storing in Chroma DB")
-    embedding_model=OllamaEmbeddings(model="mxbai-embed-large")
 
-    print("---Creating Chroma vector store---")
-    vectorstore=Chroma.from_documents(documents=chunks,embedding=embedding_model,persist_directory=persist_directory,collection_metadata={"hnsw:space":"cosine"})
-    print("---Finished creating Chroma vector store---")
+# -----------------------------
+# STORE EMBEDDINGS IN PGVECTOR
+# -----------------------------
 
-    print(f"Vector store created and saved to {persist_directory}")
-    return vectorstore
+
+def create_vector_store(chunks):
+
+    print("Creating embeddings and storing in PostgreSQL pgvector")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    embedding_model = OllamaEmbeddings(model="mxbai-embed-large")
+
+    for chunk in chunks:
+
+        embedding = embedding_model.embed_query(chunk["chunk_text"])
+
+        cursor.execute(
+            """
+            INSERT INTO patient_embeddings (patient_id, chunk_text, embedding)
+            VALUES (%s, %s, %s)
+            """,
+            (chunk["patient_id"], chunk["chunk_text"], embedding),
+        )
+
+    conn.commit()
+
+    cursor.close()
+    conn.close()
+
+    print("Embeddings stored successfully.")
+
+
+# -----------------------------
+# MAIN PIPELINE
+# -----------------------------
+
 
 def main():
-    documents=load_documents(docs_path="docs")
 
-    chunks=split_documents(documents)
+    documents = load_documents()
 
-    vectorstore=create_vector_store(chunks)
+    chunks = split_documents(documents)
+
+    create_vector_store(chunks)
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     main()
-
-
