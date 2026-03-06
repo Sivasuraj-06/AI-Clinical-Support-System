@@ -48,23 +48,51 @@ if test_type == "Diabetes Risk Assessment":
         )
 
     with col2:
-        Glucose = st.number_input("Glucose Level (mg/dL)", min_value=0.0)
+        Glucose = st.number_input(
+            "Glucose Level (mg/dL)",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter value",
+        )
 
     with col3:
-        BloodPressure = st.number_input("Blood Pressure (mm Hg)", min_value=0.0)
+        BloodPressure = st.number_input(
+            "Blood Pressure (mm Hg)",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter value",
+        )
 
     with col1:
-        SkinThickness = st.number_input("Skin Thickness (mm)", min_value=0.0)
+        SkinThickness = st.number_input(
+            "Skin Thickness (mm)",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter value",
+        )
 
     with col2:
-        Insulin = st.number_input("Insulin Level (mu U/ml)", min_value=0.0)
+        Insulin = st.number_input(
+            "Insulin Level (mu U/ml)",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter value",
+        )
 
     with col3:
-        BMI = st.number_input("BMI", min_value=0.0)
+        BMI = st.number_input(
+            "BMI",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter value",
+        )
 
     with col1:
         DiabetesPedigreeFunction = st.number_input(
-            "Diabetes Pedigree Function", min_value=0.0
+            "Diabetes Pedigree Function",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter value",
         )
 
     with col2:
@@ -105,6 +133,7 @@ elif test_type == "Heart Disease Risk Assessment":
     st.subheader("Heart Disease Risk Assessment")
 
     col1, col2, col3 = st.columns(3)
+
     with col1:
         age = st.number_input("Age", min_value=1, max_value=120, step=1)
 
@@ -126,10 +155,20 @@ elif test_type == "Heart Disease Risk Assessment":
         )
 
     with col1:
-        trestbps = st.number_input("Resting Blood Pressure (mm Hg)", min_value=0.0)
+        trestbps = st.number_input(
+            "Resting Blood Pressure (mm Hg)",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter value",
+        )
 
     with col2:
-        chol = st.number_input("Serum Cholesterol (mg/dL)", min_value=0.0)
+        chol = st.number_input(
+            "Serum Cholesterol (mg/dL)",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter value",
+        )
 
     with col3:
         fbs = st.selectbox(
@@ -150,7 +189,12 @@ elif test_type == "Heart Disease Risk Assessment":
         )
 
     with col2:
-        thalach = st.number_input("Maximum Heart Rate Achieved", min_value=0.0)
+        thalach = st.number_input(
+            "Maximum Heart Rate Achieved",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter value",
+        )
 
     with col3:
         exang = st.selectbox(
@@ -160,7 +204,12 @@ elif test_type == "Heart Disease Risk Assessment":
         )
 
     with col1:
-        oldpeak = st.number_input("ST Depression Induced by Exercise", min_value=0.0)
+        oldpeak = st.number_input(
+            "ST Depression Induced by Exercise",
+            min_value=0.0,
+            value=None,
+            placeholder="Enter value",
+        )
 
     with col2:
         slope = st.selectbox(

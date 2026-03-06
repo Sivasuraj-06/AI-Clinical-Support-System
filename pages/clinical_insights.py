@@ -1,7 +1,7 @@
 import json
 from datetime import datetime
 import streamlit as st
-
+from psycopg2.extras import Json
 from rag.med_chat import ask_question
 from db_config import get_connection
 
@@ -143,6 +143,7 @@ if st.button("Approve & Save Visit"):
             full_response = msg.content
             break
 
+    # safer extraction
     if "Final Impression" in full_response:
         final_impression = full_response.split("Final Impression")[-1].strip()
     else:
@@ -167,7 +168,7 @@ if st.button("Approve & Save Visit"):
             patient_id,
             datetime.now(),
             test_type,
-            json.dumps(current_input),
+            Json(current_input),  # safer JSON insertion
             prediction_label,
             final_impression,
         ),
@@ -179,7 +180,6 @@ if st.button("Approve & Save Visit"):
 
     st.success("Visit successfully saved.")
 
-    # reset session
     st.session_state.pop("prediction_done", None)
     st.session_state.pop("chat_history", None)
     st.session_state.pop("initial_generated", None)
