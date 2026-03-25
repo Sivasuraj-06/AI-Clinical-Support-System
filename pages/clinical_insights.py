@@ -4,6 +4,7 @@ import streamlit as st
 from psycopg2.extras import Json
 from rag.med_chat import ask_question
 from db_config import get_connection
+from langchain_core.messages import HumanMessage, AIMessage
 
 st.set_page_config(layout="wide")
 
@@ -59,7 +60,7 @@ else:
     prediction_label = "Prediction unavailable"
 
 # -----------------------------
-# INITIAL AUTO INSIGHT
+# CHAT STATE INIT
 # -----------------------------
 
 if "chat_history" not in st.session_state:
@@ -87,13 +88,15 @@ Current Test Values: {current_input}
 Model Risk Assessment: {prediction_label}
 """
 
-    answer, human_msg, ai_msg = ask_question(
-        structured_prompt,
-        patient_id,
-        st.session_state["chat_history"],
-    )
+    with st.spinner("Analyzing patient data..."):
 
-    st.session_state["chat_history"].append(human_msg)
+        answer, _, ai_msg = ask_question(
+            structured_prompt,
+            patient_id,
+            st.session_state["chat_history"],
+        )
+
+    # Only store AI response (no fake user message)
     st.session_state["chat_history"].append(ai_msg)
 
     st.session_state["initial_generated"] = True
@@ -103,7 +106,13 @@ Model Risk Assessment: {prediction_label}
 # -----------------------------
 
 for msg in st.session_state["chat_history"]:
-    role = "assistant" if msg.type == "ai" else "user"
+
+    if isinstance(msg, AIMessage):
+        role = "assistant"
+    elif isinstance(msg, HumanMessage):
+        role = "user"
+    else:
+        continue
 
     with st.chat_message(role):
         st.write(msg.content)
@@ -116,20 +125,29 @@ user_input = st.chat_input("Ask a follow-up clinical question...")
 
 if user_input:
 
-    answer, human_msg, ai_msg = ask_question(
-        user_input,
-        patient_id,
-        st.session_state["chat_history"],
-    )
+    # show doctor message immediately
+    with st.chat_message("user"):
+        st.write(user_input)
 
+    # show loading while model runs
+    with st.spinner("Generating clinical insight..."):
+
+        answer, human_msg, ai_msg = ask_question(
+            user_input,
+            patient_id,
+            st.session_state["chat_history"],
+        )
+
+    # store messages
     st.session_state["chat_history"].append(human_msg)
     st.session_state["chat_history"].append(ai_msg)
 
+    # show response
     with st.chat_message("assistant"):
         st.write(answer)
 
 # -----------------------------
-# APPROVE & SAVE VISIT
+# SAVE VISIT
 # -----------------------------
 
 st.markdown("---")
@@ -139,11 +157,10 @@ if st.button("Approve & Save Visit"):
     full_response = ""
 
     for msg in reversed(st.session_state["chat_history"]):
-        if msg.type == "ai":
+        if isinstance(msg, AIMessage):
             full_response = msg.content
             break
 
-    # safer extraction
     if "Final Impression" in full_response:
         final_impression = full_response.split("Final Impression")[-1].strip()
     else:
@@ -168,7 +185,7 @@ if st.button("Approve & Save Visit"):
             patient_id,
             datetime.now(),
             test_type,
-            Json(current_input),  # safer JSON insertion
+            Json(current_input),
             prediction_label,
             final_impression,
         ),
@@ -180,6 +197,7 @@ if st.button("Approve & Save Visit"):
 
     st.success("Visit successfully saved.")
 
+    # reset session
     st.session_state.pop("prediction_done", None)
     st.session_state.pop("chat_history", None)
     st.session_state.pop("initial_generated", None)

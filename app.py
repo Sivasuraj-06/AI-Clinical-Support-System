@@ -4,9 +4,6 @@ from db_config import get_connection
 
 st.set_page_config(page_title="Contextual Clinical Decision Support", layout="wide")
 
-# -----------------------------
-# HIDE SIDEBAR
-# -----------------------------
 
 st.markdown(
     """
@@ -27,9 +24,6 @@ section[data-testid="stSidebar"] {display: none;}
     unsafe_allow_html=True,
 )
 
-# -----------------------------
-# HEADER
-# -----------------------------
 
 st.markdown(
     """
@@ -45,9 +39,6 @@ Integrated SVM + Retrieval-Augmented Clinical Support System
 
 st.markdown("---")
 
-# -----------------------------
-# CENTERED PATIENT LOOKUP
-# -----------------------------
 
 col1, col2, col3 = st.columns([1, 2, 1])
 
@@ -63,10 +54,6 @@ with col2:
 
         conn = get_connection()
         cursor = conn.cursor()
-
-        # -----------------------------
-        # CHECK PATIENT EXISTS
-        # -----------------------------
 
         cursor.execute(
             """
@@ -85,10 +72,6 @@ with col2:
 
             st.success("Patient record located.")
             st.session_state["active_case"] = case_id
-
-            # -----------------------------
-            # LOAD LAST VISIT
-            # -----------------------------
 
             cursor.execute(
                 """
@@ -115,10 +98,6 @@ with col2:
 
             if isinstance(last_visit, datetime):
                 last_visit = last_visit.strftime("%Y-%m-%d %H:%M")
-
-            # -----------------------------
-            # PATIENT OVERVIEW
-            # -----------------------------
 
             st.markdown("### Patient Overview")
 
@@ -168,9 +147,6 @@ with col2:
 
 st.markdown("---")
 
-# -----------------------------
-# FOOTER
-# -----------------------------
 
 st.markdown(
     "<p style='text-align:center; font-size:12px; color:grey;'>"

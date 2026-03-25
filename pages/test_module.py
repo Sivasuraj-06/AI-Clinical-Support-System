@@ -1,5 +1,7 @@
 import pickle
 import streamlit as st
+import joblib
+
 
 st.set_page_config(layout="wide")
 
@@ -11,20 +13,16 @@ hide_sidebar_style = """
 st.markdown(hide_sidebar_style, unsafe_allow_html=True)
 
 
-# Stop if no active patient
 if "active_case" not in st.session_state:
     st.switch_page("app.py")
 
 st.title("Clinical Test Module")
 st.success(f"Active Patient: {st.session_state['active_case']}")
 
-# Load models
 diabetes_model = pickle.load(open("models/db_model.sav", "rb"))
+# diabetes_model = joblib.load("models/svm_diabetes_model.pkl")
 heart_disease_model = pickle.load(open("models/hd_model.sav", "rb"))
 
-# ---------------------------
-# TEST SELECTION
-# ---------------------------
 
 test_type = st.radio(
     "Select Test Type:", ["Diabetes Risk Assessment", "Heart Disease Risk Assessment"]
@@ -32,9 +30,6 @@ test_type = st.radio(
 
 st.session_state["selected_test"] = test_type
 
-# ============================
-# DIABETES SECTION
-# ============================
 
 if test_type == "Diabetes Risk Assessment":
 
@@ -124,9 +119,6 @@ if test_type == "Diabetes Risk Assessment":
 
         st.session_state["prediction_done"] = True
 
-# ============================
-# HEART SECTION
-# ============================
 
 elif test_type == "Heart Disease Risk Assessment":
 

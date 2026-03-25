@@ -9,19 +9,13 @@ from db_config import get_connection
 from langchain_ollama import OllamaEmbeddings, ChatOllama
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 
-# -----------------------------
-# MODELS
-# -----------------------------
 
+# models
 embedding_model = OllamaEmbeddings(model="mxbai-embed-large")
 model = ChatOllama(model="llama3.1:8b")
 
 
-# -----------------------------
-# RETRIEVE BASELINE CHUNKS
-# -----------------------------
-
-
+# retrieving patiet details
 def retrieve_patient_chunks(patient_id, query_embedding, k=5):
 
     conn = get_connection()
@@ -48,9 +42,7 @@ def retrieve_patient_chunks(patient_id, query_embedding, k=5):
     return [r[0] for r in rows]
 
 
-# -----------------------------
-# RETRIEVE VISIT HISTORY
-# -----------------------------
+# patient visit history
 
 
 def retrieve_visit_history(patient_id, limit=5):
@@ -92,9 +84,7 @@ Clinical Impression: {v[4]}
     return visits_text
 
 
-# -----------------------------
-# MAIN QA FUNCTION
-# -----------------------------
+# chat
 
 
 def ask_question(user_question, patient_id, chat_history):
@@ -118,21 +108,13 @@ def ask_question(user_question, patient_id, chat_history):
     else:
         search_question = user_question
 
-    # ---- Step 2: Generate embedding ----
-
     query_embedding = embedding_model.embed_query(search_question)
-
-    # ---- Step 3: Retrieve baseline chunks
 
     chunks = retrieve_patient_chunks(patient_id, query_embedding, k=5)
 
     documents_text = "\n\n".join(chunks)
 
-    # ---- Step 4: Retrieve visit history
-
     visit_history = retrieve_visit_history(patient_id)
-
-    # ---- Step 5: Build prompt
 
     combined_input = f"""
 You are a clinical decision support assistant.
