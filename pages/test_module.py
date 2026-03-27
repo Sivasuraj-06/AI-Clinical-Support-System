@@ -1,6 +1,8 @@
 import pickle
 import streamlit as st
 import joblib
+import pandas as pd
+import numpy as np
 
 
 st.set_page_config(layout="wide")
@@ -19,9 +21,10 @@ if "active_case" not in st.session_state:
 st.title("Clinical Test Module")
 st.success(f"Active Patient: {st.session_state['active_case']}")
 
-diabetes_model = pickle.load(open("models/db_model.sav", "rb"))
+# diabetes_model = pickle.load(open("models/db_model.sav", "rb"))
 # diabetes_model = joblib.load("models/svm_diabetes_model.pkl")
-heart_disease_model = pickle.load(open("models/hd_model.sav", "rb"))
+diabetes_model, imputer = joblib.load("models/diabetes_model.pkl")
+heart_disease_model = joblib.load(open("models/heart_model.pkl", "rb"))
 
 
 test_type = st.radio(
@@ -106,7 +109,25 @@ if test_type == "Diabetes Risk Assessment":
             Age,
         ]
 
-        prediction = diabetes_model.predict([input_data])
+        # prediction = diabetes_model.predict([input_data])
+        columns = [
+            "Pregnancies",
+            "Glucose",
+            "BloodPressure",
+            "SkinThickness",
+            "Insulin",
+            "BMI",
+            "DiabetesPedigreeFunction",
+            "Age",
+        ]
+        input_df = pd.DataFrame([input_data], columns=columns)
+        input_df[["Glucose", "BloodPressure", "SkinThickness", "Insulin", "BMI"]] = (
+            input_df[
+                ["Glucose", "BloodPressure", "SkinThickness", "Insulin", "BMI"]
+            ].replace(0, np.nan)
+        )
+        input_df = imputer.transform(input_df)
+        prediction = diabetes_model.predict(input_df)
 
         st.session_state["current_input"] = input_data
         st.session_state["prediction"] = int(prediction[0])
@@ -247,7 +268,8 @@ elif test_type == "Heart Disease Risk Assessment":
             thal,
         ]
 
-        prediction = heart_disease_model.predict([input_data])
+        input_df = pd.DataFrame([input_data], columns=columns)
+        prediction = heart_disease_model.predict(input_df)
 
         st.session_state["current_input"] = input_data
         st.session_state["prediction"] = int(prediction[0])
