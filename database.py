@@ -5,11 +5,6 @@ from db_config import get_connection
 DOCS_PATH = os.path.join("rag", "docs")
 
 
-# -----------------------------
-# EXTRACT PATIENT DETAILS
-# -----------------------------
-
-
 def extract_basic_info(text):
 
     name = None
@@ -44,11 +39,6 @@ def extract_basic_info(text):
             gender = gender or match.group(3).capitalize()
 
     return name, age, gender, condition_focus
-
-
-# -----------------------------
-# CREATE TABLES
-# -----------------------------
 
 
 def create_tables(cursor):
@@ -94,10 +84,6 @@ def create_tables(cursor):
     """
     )
 
-    # -----------------------------
-    # VECTOR SEARCH INDEX
-    # -----------------------------
-
     cursor.execute(
         """
     CREATE INDEX IF NOT EXISTS patient_embedding_index
@@ -108,11 +94,6 @@ def create_tables(cursor):
     )
 
     cursor.execute("ANALYZE patient_embeddings;")
-
-
-# -----------------------------
-# MAIN SCRIPT
-# -----------------------------
 
 
 def main():

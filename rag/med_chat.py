@@ -1,5 +1,3 @@
-# rag/med_chat.py
-
 import sys
 import os
 
@@ -10,12 +8,10 @@ from langchain_ollama import OllamaEmbeddings, ChatOllama
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 
 
-# models
 embedding_model = OllamaEmbeddings(model="mxbai-embed-large")
 model = ChatOllama(model="llama3.1:8b")
 
 
-# retrieving patiet details
 def retrieve_patient_chunks(patient_id, query_embedding, k=5):
 
     conn = get_connection()
@@ -40,9 +36,6 @@ def retrieve_patient_chunks(patient_id, query_embedding, k=5):
     conn.close()
 
     return [r[0] for r in rows]
-
-
-# patient visit history
 
 
 def retrieve_visit_history(patient_id, limit=5):
@@ -84,12 +77,7 @@ Clinical Impression: {v[4]}
     return visits_text
 
 
-# chat
-
-
 def ask_question(user_question, patient_id, chat_history):
-
-    # ---- Step 1: Rewrite question ----
 
     if chat_history:
         messages = (

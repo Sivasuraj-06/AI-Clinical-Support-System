@@ -6,10 +6,6 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from db_config import get_connection
 
-# -----------------------------
-# LOAD PATIENT DOCUMENTS
-# -----------------------------
-
 
 def load_documents():
 
@@ -43,11 +39,6 @@ def load_documents():
     return documents
 
 
-# -----------------------------
-# CHUNKING LOGIC
-# -----------------------------
-
-
 def split_documents(documents, chunk_size=800, chunk_overlap=100):
 
     print("Splitting documents using RecursiveCharacterTextSplitter")
@@ -73,11 +64,6 @@ def split_documents(documents, chunk_size=800, chunk_overlap=100):
     print(f"Total chunks created: {len(all_chunks)}")
 
     return all_chunks
-
-
-# -----------------------------
-# STORE EMBEDDINGS IN PGVECTOR
-# -----------------------------
 
 
 def create_vector_store(chunks):
@@ -107,11 +93,6 @@ def create_vector_store(chunks):
     conn.close()
 
     print("Embeddings stored successfully.")
-
-
-# -----------------------------
-# MAIN PIPELINE
-# -----------------------------
 
 
 def main():

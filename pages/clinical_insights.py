@@ -101,9 +101,6 @@ Model Risk Assessment: {prediction_label}
 
     st.session_state["initial_generated"] = True
 
-# -----------------------------
-# DISPLAY CHAT HISTORY
-# -----------------------------
 
 for msg in st.session_state["chat_history"]:
 
@@ -117,19 +114,14 @@ for msg in st.session_state["chat_history"]:
     with st.chat_message(role):
         st.write(msg.content)
 
-# -----------------------------
-# FOLLOW-UP CHAT
-# -----------------------------
 
 user_input = st.chat_input("Ask a follow-up clinical question...")
 
 if user_input:
 
-    # show doctor message immediately
     with st.chat_message("user"):
         st.write(user_input)
 
-    # show loading while model runs
     with st.spinner("Generating clinical insight..."):
 
         answer, human_msg, ai_msg = ask_question(
@@ -138,17 +130,12 @@ if user_input:
             st.session_state["chat_history"],
         )
 
-    # store messages
     st.session_state["chat_history"].append(human_msg)
     st.session_state["chat_history"].append(ai_msg)
 
-    # show response
     with st.chat_message("assistant"):
         st.write(answer)
 
-# -----------------------------
-# SAVE VISIT
-# -----------------------------
 
 st.markdown("---")
 
@@ -197,7 +184,6 @@ if st.button("Approve & Save Visit"):
 
     st.success("Visit successfully saved.")
 
-    # reset session
     st.session_state.pop("prediction_done", None)
     st.session_state.pop("chat_history", None)
     st.session_state.pop("initial_generated", None)
